@@ -1,0 +1,89 @@
+
+
+import React, { useState, useEffect, useContext } from 'react';
+import * as ReactRouterDOM from 'react-router-dom';
+import { ServiceContext } from '../context/ServiceContext';
+import { flattenServices } from '../serviceHelper';
+import { Service } from '../types';
+import ServiceItem from '../components/ServiceItem';
+import IconMap from '../components/IconMap';
+
+const { useSearchParams, useNavigate } = ReactRouterDOM as any;
+
+const SearchResultsPage: React.FC = () => {
+    const [searchParams] = useSearchParams();
+    const navigate = useNavigate();
+    const query = searchParams.get('q') || '';
+
+    const { allServices, loading: servicesLoading } = useContext(ServiceContext);
+    const [searchResults, setSearchResults] = useState<Service[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    const flatServiceList = React.useMemo(() => flattenServices(allServices), [allServices]);
+
+    useEffect(() => {
+        if (!query || servicesLoading) {
+            setLoading(servicesLoading);
+            return;
+        }
+        setLoading(true);
+
+        const lowerCaseQuery = query.toLowerCase();
+        const results = flatServiceList.filter(service => 
+            service.name.toLowerCase().includes(lowerCaseQuery) ||
+            (service.description && service.description.toLowerCase().includes(lowerCaseQuery))
+        );
+
+        setSearchResults(results);
+        setLoading(false);
+
+    }, [query, servicesLoading, flatServiceList]);
+
+
+    const handleServiceClick = (service: Service) => {
+        if (service.is_bookable) {
+            navigate(`/booking/${service.id}`);
+        } else {
+            navigate(`/service/${service.id}`);
+        }
+    };
+    
+    return (
+      <div className="space-y-8">
+        <div>
+          <h1 className="text-3xl font-extrabold text-slate-800 dark:text-slate-200 tracking-tight">
+            Search Results for "<span className="text-cyan-500">{query}</span>"
+          </h1>
+        </div>
+
+        {loading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
+            {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="flex flex-col items-center gap-3 p-4 rounded-2xl bg-slate-100 dark:bg-slate-800 animate-pulse">
+                    <div className="w-20 h-20 rounded-full bg-slate-200 dark:bg-slate-700"></div>
+                    <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-700"></div>
+                </div>
+            ))}
+          </div>
+        ) : searchResults.length > 0 ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-5">
+            {searchResults.map((service) => (
+              <ServiceItem 
+                key={service.id} 
+                service={service} 
+                onClick={() => handleServiceClick(service)} 
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="text-center p-10 bg-white dark:bg-slate-800/50 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 animate-fade-in">
+            <IconMap iconName="DefaultIcon" className="h-16 w-16 mx-auto text-slate-400" />
+            <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-6">No Results Found</h2>
+            <p className="text-slate-500 dark:text-slate-400 mt-2 max-w-sm mx-auto">We couldn't find any services matching your search. Please try a different term.</p>
+          </div>
+        )}
+      </div>
+    );
+};
+
+export default SearchResultsPage;
